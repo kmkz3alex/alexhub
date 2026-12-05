@@ -809,6 +809,7 @@ All notable changes to the Procurement Tool will be documented here.
   duplicate .offer-drop rule) was identified in the same audit but
   deliberately deferred, since it's a visual-risk change rather than a
   pure dead-code removal and deserves its own before/after check.
+- Fixed: Orders table buttons (Edit/Files/Items/Delete) stopped responding, and the whole table tinted on hover, once the table reached 300 rows (stage separator rows count). Cause: the table virtualization helper rebuilt rows from their HTML text, which discards all click handlers. Both callers (Orders 300 rows, Comparison grid 120 rows) now use a threshold of 1000000, so virtualization never activates; the helper and its CSS are left in place, unused. Side effect: the Orders table header no longer stays pinned while scrolling a very long list. Verified in the browser: virt-viewport count 0, buttons work on top and bottom rows, hover tints only the hovered row, filters/search and comparison price/winner/export unchanged.
 
 ## [v1.2.2.39] - Baseline
 - First version tracked in git.
