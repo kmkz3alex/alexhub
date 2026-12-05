@@ -810,6 +810,21 @@ All notable changes to the Procurement Tool will be documented here.
   deliberately deferred, since it's a visual-risk change rather than a
   pure dead-code removal and deserves its own before/after check.
 - Fixed: Orders table buttons (Edit/Files/Items/Delete) stopped responding, and the whole table tinted on hover, once the table reached 300 rows (stage separator rows count). Cause: the table virtualization helper rebuilt rows from their HTML text, which discards all click handlers. Both callers (Orders 300 rows, Comparison grid 120 rows) now use a threshold of 1000000, so virtualization never activates; the helper and its CSS are left in place, unused. Side effect: the Orders table header no longer stays pinned while scrolling a very long list. Verified in the browser: virt-viewport count 0, buttons work on top and bottom rows, hover tints only the hovered row, filters/search and comparison price/winner/export unchanged.
+- Added: visible warnings when saving fails. If the main IndexedDB write fails,
+  a persistent red dismissible banner appears at the top ('Your last change
+  could not be saved to the main store. Export a JSON backup now (menu).'); if
+  the localStorage backup copy fails (for example storage full), a warning
+  toast appears. Each is throttled to once per 60 seconds. Previously both
+  failures only logged to the console, so an edit could be missing from
+  IndexedDB (the main store, which wins at startup) with no indication. No
+  change to what or where data is saved, or to startup precedence. Verified in
+  the browser by simulating both failures: banner appears, dismisses on click,
+  stays away for a minute, returns after a minute; toast appears for the
+  localStorage failure and does not repeat within a minute; normal
+  save, reload and modals unaffected. Known and logged separately: IndexedDB
+  still overwrites localStorage at startup with no newer-wins check, and
+  storageReplacer in the one-time migration branch is never defined (the
+  error is swallowed by an empty catch).
 
 ## [v1.2.2.39] - Baseline
 - First version tracked in git.
