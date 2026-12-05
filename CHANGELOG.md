@@ -825,6 +825,21 @@ All notable changes to the Procurement Tool will be documented here.
   still overwrites localStorage at startup with no newer-wins check, and
   storageReplacer in the one-time migration branch is never defined (the
   error is swallowed by an empty catch).
+- Changed: ExcelJS 4.4.0 and pdf-lib 1.17.1 are now vendored in the repo
+  (exceljs.min.js and pdf-lib.min.js next to xlsx.full.min.js) and loaded from
+  the local files first, with the previous CDN URLs kept as fallbacks. Each
+  load attempt now has a 15-second timeout, a failed attempt removes its
+  script tag, and if every ExcelJS source fails the loader resets so the next
+  click retries without reloading the page. Before, a stalled CDN request
+  could leave Export Excel stuck on 'Exporting', and a failed load stayed
+  cached until reload; pdf-lib had a single CDN and no fallback. A
+  .gitattributes file now stores *.min.js byte-for-byte. Verified on Live
+  Server: libraries load from the local files with no CDN requests, export
+  and Merge pack work; with the local ExcelJS blocked it falls back to a CDN;
+  with local and both CDNs blocked a clear 'ExcelJS failed to load' dialog
+  appears and the button recovers; after unblocking, export works without a
+  page reload. Not exercised: the 15-second timeout itself (blocked requests
+  fail immediately) and the pdf-lib failure path.
 
 ## [v1.2.2.39] - Baseline
 - First version tracked in git.
