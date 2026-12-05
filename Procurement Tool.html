@@ -3728,6 +3728,31 @@ async function appStateGet(key){
   });
 }
 
+let _lastIdbSaveWarnAt = 0;
+let _lastLsSaveWarnAt = 0;
+
+/** Persistent, dismissible banner for storage-failure warnings (not a modal). */
+function showStorageFailureBanner(msg){
+  try{
+    let banner = document.getElementById('storageFailBanner');
+    if (!banner){
+      banner = document.createElement('div');
+      banner.id = 'storageFailBanner';
+      banner.style.cssText = [
+        'position:fixed','z-index:100000','left:0','top:0','right:0',
+        'padding:10px 16px','background:#7f1d1d','color:#fee2e2',
+        'font:14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
+        'text-align:center','cursor:pointer','box-shadow:0 2px 10px rgba(0,0,0,.35)'
+      ].join(';');
+      banner.title = 'Click to dismiss';
+      banner.addEventListener('click', ()=>{ try{ banner.remove(); }catch(_){ } });
+      (document.body || document.documentElement).appendChild(banner);
+    }
+    banner.textContent = msg;
+    banner.style.display = 'block';
+  }catch(e){ /* nothing else we can do */ }
+}
+
 function save(){
   const raw = serializeStateForStorage();
   const slim = JSON.parse(raw); // object form for IDB
@@ -3735,6 +3760,11 @@ function save(){
   // Primary persistence
   appStateSet('current', slim).catch((e)=>{
     console.error('appStateSet failed:', e);
+    const now = Date.now();
+    if (now - _lastIdbSaveWarnAt > 60000){
+      _lastIdbSaveWarnAt = now;
+      showStorageFailureBanner('Your last change could not be saved to the main store. Export a JSON backup now (menu).');
+    }
   });
 
   // Keep localStorage bootstrap compatible until startup is migrated to IDB-first
@@ -3746,6 +3776,11 @@ function save(){
     }));
   } catch (e) {
     console.error('localStorage save failed:', e);
+    const now = Date.now();
+    if (now - _lastLsSaveWarnAt > 60000){
+      _lastLsSaveWarnAt = now;
+      notify('warn', 'Browser backup copy could not be saved (storage full?). Main store is unaffected; export a JSON backup soon.');
+    }
   }
 }
 
