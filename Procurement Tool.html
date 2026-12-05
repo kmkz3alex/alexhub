@@ -2130,12 +2130,13 @@ async function ensureXLSXLoaded(){
 }
 
 let __ExcelJSPromise = null;
-/** Load ExcelJS once with retry across CDNs (cached promise). */
+/** Load ExcelJS once with retry across local file and CDNs (cached promise). */
 async function ensureExcelJSLoaded(){
   if (window.ExcelJS) return;
   if (__ExcelJSPromise) return __ExcelJSPromise;
 
   const urls = [
+    './exceljs.min.js',
     'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js',
     'https://unpkg.com/exceljs@4.4.0/dist/exceljs.min.js'
   ];
@@ -2146,7 +2147,26 @@ async function ensureExcelJSLoaded(){
         await new Promise((resolve, reject) => {
           const s = document.createElement('script');
           s.src = url; s.async = true;
-          s.onload = resolve; s.onerror = reject;
+          let settled = false;
+          const timer = setTimeout(() => {
+            if (settled) return;
+            settled = true;
+            try { s.remove(); } catch(_) {}
+            reject(new Error('Timed out loading ' + url));
+          }, 15000);
+          s.onload = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve();
+          };
+          s.onerror = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            try { s.remove(); } catch(_) {}
+            reject(new Error('Failed to load ' + url));
+          };
           document.head.appendChild(s);
         });
         if (window.ExcelJS) return; // success
@@ -2154,7 +2174,8 @@ async function ensureExcelJSLoaded(){
         // try next URL
       }
     }
-    throw new Error('ExcelJS failed to load from CDNs');
+    __ExcelJSPromise = null;
+    throw new Error('ExcelJS failed to load (local file and CDNs)');
   })();
 
   return __ExcelJSPromise;
@@ -2560,13 +2581,45 @@ async function deleteFileAtPath(baseDir, segments, filename){
 // Lazy-load pdf-lib only when needed
 async function ensurePDFLibLoaded(){
   if (window.PDFLib) return;
-  await new Promise((res, rej)=>{
-    const s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';
-    s.onload = res;
-    s.onerror = ()=> rej(new Error('Failed to load pdf-lib'));
-    document.head.appendChild(s);
-  });
+
+  const urls = [
+    './pdf-lib.min.js',
+    'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'
+  ];
+
+  for (const url of urls){
+    try {
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = url; s.async = true;
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          try { s.remove(); } catch(_) {}
+          reject(new Error('Timed out loading ' + url));
+        }, 15000);
+        s.onload = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve();
+        };
+        s.onerror = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          try { s.remove(); } catch(_) {}
+          reject(new Error('Failed to load ' + url));
+        };
+        document.head.appendChild(s);
+      });
+      if (window.PDFLib) return; // success
+    } catch(_) {
+      // try next URL
+    }
+  }
+  throw new Error('pdf-lib failed to load (local file and CDN)');
 }
 
 // Read file bytes for an existing order file reference {kind, segments[], filename, ...}
