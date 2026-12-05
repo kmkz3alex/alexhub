@@ -840,6 +840,9 @@ All notable changes to the Procurement Tool will be documented here.
   appears and the button recovers; after unblocking, export works without a
   page reload. Not exercised: the 15-second timeout itself (blocked requests
   fail immediately) and the pdf-lib failure path.
+- Added root index.html that redirects to Procurement Tool.html, so the bare
+  site address (alexhub.ro/) no longer returns 404. Tested on the
+  index-redirect preview deployment before merging to main.
 
 ## [v1.2.2.39] - Baseline
 - First version tracked in git.
