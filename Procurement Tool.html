@@ -5647,7 +5647,7 @@ el('td', { class:'orders-actions-cell' },
    );
 
     // Virtualize long tables to keep UI snappy
-    if (typeof virtualizeTable === 'function') virtualizeTable(table, { minRows: 300, overscan: 8 });
+    if (typeof virtualizeTable === 'function') virtualizeTable(table, { minRows: 1000000, overscan: 8 });
 
     return el('div', {}, toolbar, filterBar, table);
   }
@@ -9660,7 +9660,7 @@ thead.addEventListener('mouseout', () => {
 
 // Opt-in to virtualization for large comparison tables
 if (typeof virtualizeTable === 'function') {
-  virtualizeTable(tbl, { minRows: 120, overscan: 6 });
+  virtualizeTable(tbl, { minRows: 1000000, overscan: 6 });
 }
 
 return tbl;
