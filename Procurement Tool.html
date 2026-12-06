@@ -8539,6 +8539,7 @@ class ComparisonManager {
     if (!this.state.comparisons) this.state.comparisons = {};
     const key = order.id;
     let cmp = this.state.comparisons[key];
+    let changed = false;
 
     if (!cmp) {
       // seed unique suppliers from items, ensure at least 3 slots
@@ -8553,14 +8554,15 @@ class ComparisonManager {
         quotes: {},                          // idx -> sid -> { price, currency, delivery }
         winners: {}
       };
+      changed = true;
     }
 
     // sanity: array and at least 3 slots
-    cmp.supplierIds = Array.isArray(cmp.supplierIds) ? cmp.supplierIds : ['', '', ''];
-    while (cmp.supplierIds.length < 3) cmp.supplierIds.push('');
+    if (!Array.isArray(cmp.supplierIds)) { cmp.supplierIds = ['', '', '']; changed = true; }
+    while (cmp.supplierIds.length < 3) { cmp.supplierIds.push(''); changed = true; }
 
     // ensure quotes bag per item
-    (order.items||[]).forEach((_, idx)=>{ cmp.quotes[idx] = cmp.quotes[idx] || {}; });
+    (order.items||[]).forEach((_, idx)=>{ if (!cmp.quotes[idx]) { cmp.quotes[idx] = {}; changed = true; } });
 
   // ensure perSupplier bags, defaulting paymentTerms from Supplier *only if empty*
 (cmp.supplierIds || []).forEach(id => {
@@ -8581,6 +8583,7 @@ cmp.perSupplier[id] = {
     currency: 'RON', // default per-supplier offer currency
     deliveryDays: '' // default delivery time (days) per supplier
   };
+  changed = true;
 });
 
 // MIGRATION/GUARD: normalize legacy perSupplier objects
@@ -8589,13 +8592,13 @@ Object.keys(cmp.perSupplier || {}).forEach(pid => {
   if (!ps) return;
 
   // if older data stored transport as 0 or "0", treat as empty
-  if (ps.transport === 0 || ps.transport === '0') ps.transport = '';
+  if (ps.transport === 0 || ps.transport === '0') { ps.transport = ''; changed = true; }
 
   // ensure deliveryDays always exists so UI bindings are safe
-  if (typeof ps.deliveryDays === 'undefined') ps.deliveryDays = '';
+  if (typeof ps.deliveryDays === 'undefined') { ps.deliveryDays = ''; changed = true; }
 });
 
-save();
+if (changed) save();
 return cmp;
   }
 
