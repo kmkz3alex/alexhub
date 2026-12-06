@@ -3788,6 +3788,8 @@ async function appStateGet(key){
 
 let _lastIdbSaveWarnAt = 0;
 let _lastLsSaveWarnAt = 0;
+let __hydrated = false;
+let __pendingSave = false;
 
 /** Persistent, dismissible banner for storage-failure warnings (not a modal). */
 function showStorageFailureBanner(msg){
@@ -3812,6 +3814,8 @@ function showStorageFailureBanner(msg){
 }
 
 function save(){
+  if (!__hydrated) { __pendingSave = true; return; }
+
   state._rev = (state._rev || 0) + 1;
   state._savedAt = new Date().toISOString();
 
@@ -11818,6 +11822,13 @@ const materialManager   = new MaterialManager(state);
     // 3) Hydrate from IndexedDB (source of truth) and re-render
     (async () => {
       const localRev = Number(state._rev || 0);
+      setTimeout(() => {
+        if (!__hydrated) {
+          __hydrated = true;
+          console.warn('Hydration timeout; saves re-enabled');
+          if (__pendingSave) { __pendingSave = false; save(); }
+        }
+      }, 15000);
       try {
         const idbState = await appStateGet('current');
         if (idbState) {
@@ -11825,14 +11836,20 @@ const materialManager   = new MaterialManager(state);
           if (idbRev >= localRev) {
             Object.keys(state).forEach(k => delete state[k]);
             Object.assign(state, idbState);
+            __hydrated = true;
+            if (__pendingSave) { __pendingSave = false; save(); }
             if (typeof migrate === 'function') migrate(state._schemaVersion);
             try { render(); } catch (e) { console.error('Re-render after IDB hydrate failed:', e); }
           } else {
+            __hydrated = true;
+            __pendingSave = false; // persistence handled by the explicit save() below; don't double-save
             if (typeof migrate === 'function') migrate(state._schemaVersion);
             save();
             notify('warn', 'Recovered a newer copy from the browser backup (rev ' + localRev + ' vs ' + idbRev + ').');
           }
         } else {
+          __hydrated = true;
+          if (__pendingSave) { __pendingSave = false; save(); }
           // First run for IDB: migrate from localStorage (if any)
           const raw = localStorage.getItem(LS_KEY);
           if (raw) {
@@ -11856,6 +11873,13 @@ const materialManager   = new MaterialManager(state);
         }
       } catch (e) {
         console.warn('IDB hydrate failed:', e);
+        __hydrated = true;
+        if (__pendingSave) { __pendingSave = false; save(); }
+      } finally {
+        if (!__hydrated) {
+          __hydrated = true;
+          if (__pendingSave) { __pendingSave = false; save(); }
+        }
       }
     })();
   };
