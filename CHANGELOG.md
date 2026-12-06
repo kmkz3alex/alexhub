@@ -843,6 +843,33 @@ All notable changes to the Procurement Tool will be documented here.
 - Added root index.html that redirects to Procurement Tool.html, so the bare
   site address (alexhub.ro/) no longer returns 404. Tested on the
   index-redirect preview deployment before merging to main.
+- Added a revision counter (_rev, plus _savedAt) to the saved state. save()
+  bumps it on every write. At startup the app now compares the localStorage
+  and IndexedDB copies and the higher revision wins; a newer localStorage
+  copy is recovered with a visible warning and written back to IndexedDB
+  (before, IndexedDB always won blindly, so an edit that only reached
+  localStorage was lost on reload). Import and restore keep the higher
+  revision so it can never go backwards. Old data without _rev counts as 0
+  and behaves as before. Verified on a throwaway origin (localhost vs
+  127.0.0.1): newer localStorage wins with a warning and persists after
+  reload; newer IndexedDB wins silently; import raised the counter
+  (104 -> 105); export contains _rev and _savedAt.
+- save() is now deferred until startup hydration (the IndexedDB read) has
+  finished, with a 15 s safety timeout started when the read begins.
+  Previously the first render() before the read could write the stale
+  localStorage copy into IndexedDB on every load when the last open tab was
+  Comparisons, defeating any comparison between the two copies. Verified: a
+  stale localStorage copy (rev 1) no longer overwrites newer IndexedDB data
+  (rev 78) on the Comparisons tab.
+- ComparisonManager.ensureComparison() now calls save() only when it
+  actually created or changed something. It used to save on every call, so
+  every plain reload on the Comparisons tab added +2 to the revision.
+  Verified: repeated reloads leave _rev unchanged; one edit adds exactly 1.
+  Known, not fixed: tab switches and UI-only keys saved in state
+  (currentTab, _materialsSupplierFilter) still bump _rev; to be moved out of
+  the shared data before any server sync. Also still open: _exportMeta leaks
+  into state on import, the undefined storageReplacer branch in bootstrap(),
+  two-tab overwrite protection, no save-on-close.
 
 ## [v1.2.2.39] - Baseline
 - First version tracked in git.
