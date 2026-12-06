@@ -3432,9 +3432,11 @@ function restoreBackup(){
   if (!raw) { notify('warn', 'No backup found.'); return; }
   try{
     const data = JSON.parse(raw);
+    const oldRev = state._rev || 0;
     // Replace current state in-place
     Object.keys(state).forEach(k=>delete state[k]);
     Object.assign(state, data);
+    state._rev = Math.max(oldRev, state._rev || 0);
     if (typeof migrate === 'function') migrate(state._schemaVersion);
     save(); render();
     notify('success', 'Backup restored.');
@@ -3498,9 +3500,12 @@ function importJSONFromObject(data){
   // backup current state first
   backupState();
 
+  const oldRev = state._rev || 0;
+
   // Replace current state in-place
   Object.keys(state).forEach(k=>delete state[k]);
   Object.assign(state, data);
+  state._rev = Math.max(oldRev, state._rev || 0);
 
 // Run schema migration if available
 if (typeof migrate === 'function') migrate(state._schemaVersion);
@@ -3807,6 +3812,9 @@ function showStorageFailureBanner(msg){
 }
 
 function save(){
+  state._rev = (state._rev || 0) + 1;
+  state._savedAt = new Date().toISOString();
+
   const raw = serializeStateForStorage();
   const slim = JSON.parse(raw); // object form for IDB
 
@@ -11809,13 +11817,21 @@ const materialManager   = new MaterialManager(state);
 
     // 3) Hydrate from IndexedDB (source of truth) and re-render
     (async () => {
+      const localRev = Number(state._rev || 0);
       try {
         const idbState = await appStateGet('current');
         if (idbState) {
-          Object.keys(state).forEach(k => delete state[k]);
-          Object.assign(state, idbState);
-          if (typeof migrate === 'function') migrate(state._schemaVersion);
-          try { render(); } catch (e) { console.error('Re-render after IDB hydrate failed:', e); }
+          const idbRev = Number(idbState._rev || 0);
+          if (idbRev >= localRev) {
+            Object.keys(state).forEach(k => delete state[k]);
+            Object.assign(state, idbState);
+            if (typeof migrate === 'function') migrate(state._schemaVersion);
+            try { render(); } catch (e) { console.error('Re-render after IDB hydrate failed:', e); }
+          } else {
+            if (typeof migrate === 'function') migrate(state._schemaVersion);
+            save();
+            notify('warn', 'Recovered a newer copy from the browser backup (rev ' + localRev + ' vs ' + idbRev + ').');
+          }
         } else {
           // First run for IDB: migrate from localStorage (if any)
           const raw = localStorage.getItem(LS_KEY);
